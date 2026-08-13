@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>【練習用】掲示板スレ建て＆レス作成シミュレーター</title>
+    <style>
+        body { font-family: "MS P Gothic", "ヒラギノ角ゴ Pro W3", sans-serif; background-color: #efefef; color: #000; margin: 20px; font-size: 16px; }
+        h1 { color: #ff0000; font-size: 24px; text-align: center; margin-bottom: 20px; }
+        
+        /* フォーム共通スタイル */
+        .form-container { background-color: #fff; border: 2px solid #ccc; padding: 15px; border-radius: 5px; max-width: 600px; margin: 0 auto 30px auto; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        .form-group input[type="text"], .form-group textarea { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #999; font-size: 16px; }
+        .form-group textarea { height: 80px; resize: vertical; }
+        .btn-submit { background-color: #e1e1e1; border: 1px solid #aaa; padding: 8px 20px; cursor: pointer; font-size: 14px; font-weight: bold; }
+        .btn-submit:hover { background-color: #d1d1d1; }
+        
+        /* スレッド表示 */
+        .thread-list { max-width: 800px; margin: 0 auto; }
+        .thread { background-color: #fff; border: 1px solid #ccc; padding: 20px; margin-bottom: 30px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .thread-title { color: #0000ff; font-size: 20px; font-weight: bold; margin-top: 0; margin-bottom: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 5px; }
+        
+        /* レス・書き込みスタイル */
+        .post { margin-bottom: 20px; line-height: 1.5; border-bottom: 1px solid #eee; padding-bottom: 15px; }
+        .post:last-of-type { border-bottom: none; padding-bottom: 0; }
+        .post-header { color: #228b22; font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+        .post-number { color: #ff0000; }
+        .post-body { font-size: 16px; white-space: pre-wrap; padding-left: 10px; }
+        
+        /* レス用簡易フォーム */
+        .reply-box { background-color: #f9f9f9; border-top: 2px dashed #ccc; margin-top: 20px; padding-top: 15px; }
+        .reply-box h4 { margin-top: 0; margin-bottom: 10px; color: #555; }
+    </style>
+</head>
+<body>
+
+    <h1>5ちゃんねる風 スレ建て＆レス練習会場</h1>
+
+    <!-- 1. 新規スレ建てフォーム -->
+    <div class="form-container">
+        <h3 style="margin-top:0;">🆕 新しいスレッドを立てる</h3>
+        <div class="form-group">
+            <label for="threadTitle">スレッドタイトル（必須）</label>
+            <input type="text" id="threadTitle" placeholder="例：【悲報】ワイ、電車のドアにカバンを挟まれる">
+        </div>
+        <div class="form-group">
+            <label for="userName">名前（省略可）</label>
+            <input type="text" id="userName" value="風吹けば名無し" placeholder="風吹けば名無し">
+        </div>
+        <div class="form-group">
+            <label for="firstPost">最初の書き込み / 1の本文（必須）</label>
+            <textarea id="firstPost" placeholder="例：今めちゃくちゃ恥ずかしい件について。"></textarea>
+        </div>
+        <button class="btn-submit" onclick="createThread()">🚀 スレを立てる</button>
+    </div>
+
+    <!-- スレッド表示エリア -->
+    <div class="thread-list" id="threadList">
+        <!-- ここに作成されたスレが追加されます -->
+    </div>
+
+    <script>
+        // スレごとのレス数を管理するオブジェクト
+        const threadPostCounts = {};
+
+        // 日時文字列を生成する共通関数
+        function getFormattedDate() {
+            const now = new Date();
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+            const dayOfWeek = days[now.getDay()];
+            return `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}(${dayOfWeek}) ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}.00 ID:InternalPractice`;
+        }
+
+        // 新規スレ建て機能
+        function createThread() {
+            const title = document.getElementById('threadTitle').value.trim();
+            let name = document.getElementById('userName').value.trim();
+            const body = document.getElementById('firstPost').value.trim();
+
+            if (!title || !body) {
+                alert('「スレッドタイトル」と「最初の書き込み」は必ず入力してください！');
+                return;
+            }
+            if (!name) name = '風吹けば名無し';
+
+            const threadId = 'thread_' + Date.now();
+            threadPostCounts[threadId] = 1; // 1番目の書き込みとしてカウント開始
+            
+            const dateString = getFormattedDate();
+
+            // スレッドと、その中に埋め込む「レス用フォーム」を定義
+            const threadHTML = `
+                <div class="thread" id="${threadId}">
+                    <div class="thread-title">${title}</div>
+                    
+                    <!-- レスが追加されていくコンテナ -->
+                    <div class="posts-container" id="posts_${threadId}">
+                        <div class="post">
+                            <div class="post-header">
+                                <span class="post-number">1</span> ：<span class="post-name">${name}</span> ：${dateString}
+                            </div>
+                            <div class="post-body">${escapeHTML(body)}</div>
+                        </div>
+                    </div>
+
+                    <!-- このスレ専用のレスフォーム -->
+                    <div class="reply-box">
+                        <h4>💬 このスレにレスを付ける</h4>
+                        <div class="form-group">
+                            <input type="text" id="replyName_${threadId}" value="風吹けば名無し" style="width: 40%; max-width: 200px; margin-bottom: 5px;" placeholder="名前">
+                            <textarea id="replyBody_${threadId}" placeholder="例：&gt;&gt;1 どんまい、よくあることや"></textarea>
+                        </div>
+                        <button class="btn-submit" onclick="addReply('${threadId}')">書き込む</button>
+                    </div>
+                </div>
+            `;
+
+            const threadList = document.getElementById('threadList');
+            threadList.insertAdjacentHTML('afterbegin', threadHTML);
+
+            // フォームの入力内容をリセット
+            document.getElementById('threadTitle').value = '';
+            document.getElementById('firstPost').value = '';
+            
+            alert('スレッドが正常に建てられました！下でレスを打てます。');
+        }
+
+        // レス（返信）追加機能
+        function addReply(threadId) {
+            let name = document.getElementById(`replyName_${threadId}`).value.trim();
+            const body = document.getElementById(`replyBody_${threadId}`).value.trim();
+
+            if (!body) {
+                alert('レス本文を入力してください！');
+                return;
+            }
+            if (!name) name = '風吹けば名無し';
+
+            // レス番号をインクリメント
+            threadPostCounts[threadId]++;
+            const currentPostNumber = threadPostCounts[threadId];
+            const dateString = getFormattedDate();
+
+            // レスHTMLの生成
+            const replyHTML = `
+                <div class="post">
+                    <div class="post-header">
+                        <span class="post-number">${currentPostNumber}</span> ：<span class="post-name">${name}</span> ：${dateString}
+                    </div>
+                    <div class="post-body">${escapeHTML(body)}</div>
+                </div>
+            `;
+
+            // 対象スレのレスコンテナに追加
+            const postsContainer = document.getElementById(`posts_${threadId}`);
+            postsContainer.insertAdjacentHTML('beforeend', replyHTML);
+
+            // レス本文入力欄だけをクリア
+            document.getElementById(`replyBody_${threadId}`).value = '';
+        }
+
+        // セキュリティ対策（XSS防止用のエスケープ）
+        function escapeHTML(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
